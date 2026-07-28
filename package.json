@@ -1,0 +1,26 @@
+{
+  "name": "agent-cost-pipeline",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "lint": "eslint src/ test/",
+    "benchmark": "node src/benchmark.js",
+    "demo:naive": "node src/pipeline_naive.js",
+    "demo:optimized": "node src/pipeline_optimized.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.2.1",
+    "gpt-tokenizer": "^3.4.0"
+  },
+  "devDependencies": {
+    "eslint": "^10.8.0"
+  }
+}

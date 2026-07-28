@@ -1,0 +1,100 @@
+name: CI/CD
+
+# CI runs on every push and every PR into main.
+# CD (deploy job) only runs after CI passes AND the event is a direct push
+# to main (i.e. a merge) — not on PRs, so a fork/PR can never trigger a
+# deploy or see deploy-time secrets.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+# Cancel superseded runs on the same branch so we don't burn CI minutes
+# re-testing a commit nobody cares about anymore.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+  deploy-staging:
+    name: Deploy to Staging
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    # GitHub Environment gates this job on the "staging" environment's own
+    # protection rules (e.g. required reviewers) and scopes its secrets so
+    # they're only ever exposed to this job, on this branch.
+    environment:
+      name: staging
+      url: ${{ steps.health-check.outputs.staging_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Every deploy is tagged with the commit SHA so "roll back" is always
+      # "redeploy this exact SHA" rather than a manual reconstruction.
+      - name: Deploy
+        id: deploy
+        env:
+          # Injected only into this step, only in this job, only from the
+          # "staging" Environment's secret store — never echoed, never
+          # written to a log or artifact.
+          DEPLOY_API_KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          APP_VERSION: ${{ github.sha }}
+        run: |
+          echo "Deploying commit $APP_VERSION to staging..."
+          # Replace with the real deploy command for wherever this service
+          # is actually hosted, e.g.:
+          #   curl -X POST "https://api.render.com/deploy/srv-xxxx" \
+          #     -H "Authorization: Bearer $DEPLOY_API_KEY" \
+          #     -d "{\"commit\":\"$APP_VERSION\"}"
+          # or `flyctl deploy`, `aws ecs update-service ...`, etc.
+          echo "staging_url=https://staging.example.com" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for rollout
+        run: sleep 5
+
+      # Fail the workflow (and surface it immediately) if the newly deployed
+      # version isn't actually healthy, instead of silently calling it done.
+      - name: Health check
+        id: health-check
+        run: |
+          STAGING_URL="https://staging.example.com"
+          echo "staging_url=$STAGING_URL" >> "$GITHUB_OUTPUT"
+          # curl --fail --retry 5 --retry-delay 5 "$STAGING_URL/health"
+          echo "Health check placeholder — replace with a real curl against"
+          echo "the deployed /health endpoint once staging infra exists."
