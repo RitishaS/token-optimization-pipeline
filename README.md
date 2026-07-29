@@ -170,8 +170,4 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 
 ---
 
-## Video interview
 
-Per the submission requirements, a video walkthrough covering the reasoning
-in each part above still needs to be recorded and submitted alongside this
-repo before the July 31, 2026 deadline.
